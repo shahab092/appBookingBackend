@@ -159,6 +159,65 @@ const verifyOtp = asyncHandler(async (req, res) => {
   );
 });
 
+// ── Forgot / Reset password ──────────────────────────────────────────────────
+
+const forgotPassword = asyncHandler(async (req, res) => {
+  const { whatsappnumber } = req.body;
+  if (!whatsappnumber) throw new ApiError(400, "WhatsApp number is required");
+
+  const user = await User.findOne({ whatsappnumber });
+  if (!user) throw new ApiError(404, "No account found with this number");
+
+  const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+
+  await Otp.findOneAndUpdate(
+    { userId: user._id },
+    { otp: otpCode, expiresAt },
+    { upsert: true, new: true }
+  );
+
+  // TEMPORARY: the code is returned in the response (same as register) until
+  // WhatsApp/SMS delivery is set up. Remove `otp` from here once it is.
+  res.status(200).json(
+    new ApiResponse(200, { userId: user._id, otp: otpCode, expiresAt }, "Reset code sent")
+  );
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+  const { userId, otp, newPassword } = req.body;
+  if (!userId || !otp || !newPassword) {
+    throw new ApiError(400, "User ID, code and new password are required");
+  }
+  if (String(newPassword).length < 6) {
+    throw new ApiError(400, "Password must be at least 6 characters");
+  }
+
+  const otpRecord = await Otp.findOne({ userId, otp: String(otp) });
+  if (!otpRecord) throw new ApiError(400, "Invalid or expired code");
+  if (otpRecord.expiresAt < new Date()) {
+    await Otp.deleteOne({ _id: otpRecord._id });
+    throw new ApiError(400, "Code has expired. Please request a new one");
+  }
+
+  const user = await User.findById(userId).select("+password");
+  if (!user) throw new ApiError(404, "User not found");
+
+  const hashedPassword = await bcrypt.hash(String(newPassword), 10);
+  user.password = hashedPassword;
+  user.isVerified = true;     // the code proves they own the number
+  user.refreshToken = undefined; // sign out other devices
+  await user.save();
+
+  if (user.role === "patient") {
+    await Patient.updateOne({ userId: user._id }, { password: hashedPassword });
+  }
+
+  await Otp.deleteOne({ _id: otpRecord._id });
+
+  res.status(200).json(new ApiResponse(200, {}, "Password updated. Please sign in."));
+});
+
 // ── Login ─────────────────────────────────────────────────────────────────────
 
 const login = asyncHandler(async (req, res) => {
@@ -264,6 +323,8 @@ const logoutUser = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  forgotPassword,
+  resetPassword,
   register,
   verifyOtp,
   login,
