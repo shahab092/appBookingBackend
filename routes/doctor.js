@@ -12,6 +12,7 @@ const {
     getDoctorAvailabilityConfig,
     addLeave,
     removeLeave,
+    setWeeklyOffDays,
     suggestSpeciality,
     createDoctorByAdmin,
     bulkCreateDoctors,
@@ -98,6 +99,7 @@ router.patch("/:id/status", authenticate, isAdmin, updateStatus);
 // Leaves management
 router.post("/add-leave", authenticate, addLeave);
 router.post("/remove-leave", authenticate, removeLeave);
+router.post("/weekly-off", authenticate, setWeeklyOffDays);
 
 // Speciality Suggestion
 router.post("/suggest-speciality", authenticate, suggestSpeciality);

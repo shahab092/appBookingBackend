@@ -691,6 +691,29 @@ const removeLeave = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, doctor.leaves, "Leave removed successfully"));
 });
 
+// Weekly days off (repeat every week)
+const WEEK_DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+const setWeeklyOffDays = asyncHandler(async (req, res) => {
+  const { days } = req.body;
+  if (!Array.isArray(days)) throw new ApiError(400, "days must be an array");
+  const invalid = days.filter((d) => !WEEK_DAY_NAMES.includes(d));
+  if (invalid.length) throw new ApiError(400, `Invalid day: ${invalid.join(", ")}`);
+  if (new Set(days).size === WEEK_DAY_NAMES.length) {
+    throw new ApiError(400, "You can't be off every day of the week");
+  }
+
+  const doctor = await Doctor.findOne({ userId: req.user._id });
+  if (!doctor) throw new ApiError(404, "Doctor profile not found");
+
+  doctor.weeklyOffDays = WEEK_DAY_NAMES.filter((d) => days.includes(d));
+  await doctor.save();
+
+  res
+    .status(200)
+    .json(new ApiResponse(200, doctor.weeklyOffDays, "Weekly days off updated"));
+});
+
 // Speciality Suggestion
 const suggestSpeciality = asyncHandler(async (req, res) => {
   const { name } = req.body;
@@ -728,7 +751,7 @@ const getAvailableSlots = asyncHandler(async (req, res) => {
   // 1. Fetch doctor (lean = faster)
   // -------------------------------
   const doctor = await Doctor.findById(doctorId)
-    .select("name status availability locations consultationTime leaves")
+    .select("name status availability locations consultationTime leaves weeklyOffDays")
     .lean();
 
   if (!doctor) throw new ApiError(404, "Doctor not found");
@@ -766,6 +789,10 @@ const getAvailableSlots = asyncHandler(async (req, res) => {
   const dayName = new Date(date).toLocaleDateString("en-US", {
     weekday: "long",
   });
+
+  if (doctor.weeklyOffDays?.includes(dayName)) {
+    return res.json(new ApiResponse(200, [], "Doctor is off on this day"));
+  }
 
   const dayAvailability = doctor.availability.filter(
     (a) =>
@@ -1034,6 +1061,7 @@ const getDoctors = async (req, res, next) => {
         averageRating: docObj.averageRating,
         numReviews: docObj.numReviews,
         leaves: docObj.leaves,
+        weeklyOffDays: docObj.weeklyOffDays || [],
         completenessScore: docObj.completenessScore,
         registrationDate: docObj.registrationDate,
         about: docObj.about,
@@ -1145,6 +1173,7 @@ const getDoctorById = asyncHandler(async (req, res) => {
     averageRating: docObj.averageRating,
     numReviews: docObj.numReviews,
     leaves: docObj.leaves,
+    weeklyOffDays: docObj.weeklyOffDays || [],
     completenessScore: docObj.completenessScore,
     registrationDate: docObj.registrationDate,
     about: docObj.about,
@@ -1273,6 +1302,7 @@ const searchDoctors = asyncHandler(async (req, res) => {
       averageRating: docObj.averageRating,
       numReviews: docObj.numReviews,
       leaves: docObj.leaves,
+      weeklyOffDays: docObj.weeklyOffDays || [],
       completenessScore: docObj.completenessScore,
       registrationDate: docObj.registrationDate,
       fees: docObj.fees,
@@ -1651,6 +1681,7 @@ module.exports = {
   getDoctorAvailabilityConfig,
   addLeave,
   removeLeave,
+  setWeeklyOffDays,
   suggestSpeciality,
   createDoctorByAdmin,
   bulkCreateDoctors,

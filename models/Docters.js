@@ -116,6 +116,14 @@ const doctorSchema = new mongoose.Schema({
             type: Date // Dates when the doctor is not available
         }
     ],
+    // Weekdays the doctor is off every week (e.g. "Friday")
+    weeklyOffDays: {
+        type: [{
+            type: String,
+            enum: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        }],
+        default: []
+    },
     completenessScore: {
         type: Number,
         default: 0,
