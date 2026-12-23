@@ -1360,7 +1360,19 @@ const createDoctorByAdmin = asyncHandler(async (req, res) => {
     experience,
     image,
     status,
+    gender,
+    fees,
+    about,
+    languages,
   } = req.body;
+
+  const ALLOWED_STATUSES = ["pending", "approved", "incomplete"];
+  if (status && !ALLOWED_STATUSES.includes(status)) {
+    throw new ApiError(
+      400,
+      `Invalid status. Allowed values: ${ALLOWED_STATUSES.join(", ")}`,
+    );
+  }
 
   if (
     !whatsappnumber ||
@@ -1382,6 +1394,13 @@ const createDoctorByAdmin = asyncHandler(async (req, res) => {
   const existingDoctor = await Doctor.findOne({ email });
   if (existingDoctor)
     throw new ApiError(400, "Doctor with this email already exists");
+
+  const existingPmdc = await Doctor.findOne({ pmdcRegistrationNumber });
+  if (existingPmdc)
+    throw new ApiError(
+      400,
+      "A doctor with this PMDC registration number already exists",
+    );
 
   if (specialityId) {
     const specialityExists = await Speciality.findById(specialityId);
@@ -1414,23 +1433,39 @@ const createDoctorByAdmin = asyncHandler(async (req, res) => {
     isVerified: true,
   });
 
-  const newDoctor = await Doctor.create({
-    userId: newUser._id,
-    name,
-    email,
-    phone: emergencyContact || whatsappnumber,
-    address,
-    pmdcRegistrationNumber,
-    speciality: specialityId,
-    superSpeciality,
-    consultationTime: consultationTime || 15,
-    locations: locations || [],
-    availability: [],
-    education: education || [],
-    experience: experience || 0,
-    image,
-    status: status || "approved",
-  });
+  // If the doctor profile can't be saved, don't leave an orphan login behind
+  let newDoctor;
+  try {
+    newDoctor = await Doctor.create({
+      userId: newUser._id,
+      name,
+      email,
+      phone: emergencyContact || whatsappnumber,
+      address,
+      pmdcRegistrationNumber,
+      speciality: specialityId,
+      superSpeciality,
+      consultationTime: consultationTime || 15,
+      locations: locations || [],
+      availability: [],
+      education: education || [],
+      experience: experience || 0,
+      image,
+      status: status || "approved",
+      ...(gender && { gender }),
+      ...(fees && {
+        fees: {
+          online: Number(fees.online) || 0,
+          inclinic: Number(fees.inclinic) || 0,
+        },
+      }),
+      ...(about && { about }),
+      ...(Array.isArray(languages) && { languages }),
+    });
+  } catch (err) {
+    await User.findByIdAndDelete(newUser._id);
+    throw new ApiError(400, err.message || "Failed to create doctor profile");
+  }
 
   // Now process availability with resolved IDs
   if (availability && availability.length > 0) {

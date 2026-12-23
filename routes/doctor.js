@@ -46,6 +46,16 @@ const upload = multer({
 // GET /api/doctor/me - Get current doctor's profile
 router.get("/me", authenticate, getMe);
 
+// Doctor payout bank details (never exposed on public doctor endpoints)
+const {
+    getMyBankDetails,
+    updateMyBankDetails,
+    getDoctorBankDetails,
+} = require("../controllers/bankDetailsController");
+router.get("/me/bank", authenticate, getMyBankDetails);
+router.put("/me/bank", authenticate, updateMyBankDetails);
+router.get("/:id/bank", authenticate, isAdmin, getDoctorBankDetails);
+
 // POST /api/doctor/upload-image - Upload doctor profile image (R2)
 router.post('/upload-image', authenticate, (req, res, next) => {
     upload.single('image')(req, res, (err) => {

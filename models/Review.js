@@ -26,19 +26,19 @@ const reviewSchema = new mongoose.Schema({
         },
         waitTime: {
             type: Number,
-            required: true,
+            required: false,
             min: 1,
             max: 5
         },
         bedsideManner: {
             type: Number,
-            required: true,
+            required: false,
             min: 1,
             max: 5
         },
         clinicEnvironment: {
             type: Number,
-            required: true,
+            required: false,
             min: 1,
             max: 5
         }
@@ -50,6 +50,9 @@ const reviewSchema = new mongoose.Schema({
     doctorReply: {
         text: { type: String },
         repliedAt: { type: Date }
+    },
+    editedAt: {
+        type: Date
     },
     helpfulVotes: {
         type: Number,

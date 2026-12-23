@@ -156,6 +156,22 @@ const doctorSchema = new mongoose.Schema({
     fees: {
         online: { type: Number, default: 0 },
         inclinic: { type: Number, default: 0 }
+    },
+    // Payout account. Hidden from every query unless explicitly selected
+    // with .select("+bankDetails") — see controllers/bankDetailsController.js
+    bankDetails: {
+        type: new mongoose.Schema(
+            {
+                bankName: { type: String, trim: true },
+                accountTitle: { type: String, trim: true },
+                iban: { type: String, trim: true, uppercase: true },
+                accountNumber: { type: String, trim: true },
+                branchCode: { type: String, trim: true },
+                updatedAt: { type: Date }
+            },
+            { _id: false }
+        ),
+        select: false
     }
 });
 

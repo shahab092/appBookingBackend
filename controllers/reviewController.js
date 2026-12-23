@@ -31,13 +31,51 @@ const createReview = asyncHandler(async (req, res) => {
         appointmentId,
         doctorId,
         patientId,
-        ratings,
-        comment
+        ratings: cleanRatings(ratings),
+        comment: comment ? String(comment).trim().slice(0, 1000) : undefined
     });
 
     res.status(201).json(
         new ApiResponse(201, review, "Review submitted successfully")
     );
+});
+
+// Keep only valid 1–5 ratings; "overall" is required.
+const cleanRatings = (ratings = {}) => {
+    const out = {};
+    ["overall", "waitTime", "bedsideManner", "clinicEnvironment"].forEach((k) => {
+        const v = Number(ratings[k]);
+        if (Number.isInteger(v) && v >= 1 && v <= 5) out[k] = v;
+    });
+    if (!out.overall) throw new ApiError(400, "Overall rating (1-5) is required");
+    return out;
+};
+
+// GET /api/reviews/me — the logged-in patient's own reviews
+const getMyReviews = asyncHandler(async (req, res) => {
+    const reviews = await Review.find({ patientId: req.user._id })
+        .select("appointmentId doctorId ratings comment createdAt editedAt doctorReply")
+        .sort({ createdAt: -1 });
+    res.status(200).json(new ApiResponse(200, reviews, "My reviews fetched successfully"));
+});
+
+// PUT /api/reviews/:reviewId — patient edits their own review
+const updateReview = asyncHandler(async (req, res) => {
+    const { reviewId } = req.params;
+    const { ratings, comment } = req.body;
+
+    const review = await Review.findById(reviewId);
+    if (!review) throw new ApiError(404, "Review not found");
+    if (review.patientId.toString() !== req.user._id.toString()) {
+        throw new ApiError(403, "You can only edit your own review");
+    }
+
+    if (ratings) review.ratings = cleanRatings(ratings);
+    if (comment !== undefined) review.comment = String(comment).trim().slice(0, 1000);
+    review.editedAt = Date.now();
+    await review.save(); // post-save hook recalculates the doctor's average
+
+    res.status(200).json(new ApiResponse(200, review, "Review updated successfully"));
 });
 
 const getDoctorReviews = asyncHandler(async (req, res) => {
@@ -98,6 +136,8 @@ const upvoteReview = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+    getMyReviews,
+    updateReview,
     createReview,
     getDoctorReviews,
     replyToReview,
