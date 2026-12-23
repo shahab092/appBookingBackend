@@ -229,6 +229,8 @@ async function updateStatus(req, res) {
       await sendDoctorApprovalNotification(doctor);
     }
 
+    notifyDoctorStatusChanged(req, doctor);
+
     // Broadcast update to admins
     refreshAdminStats(req);
 
@@ -289,6 +291,8 @@ async function approveDoctor(req, res) {
 
     await sendDoctorApprovalNotification(doctor);
 
+    notifyDoctorStatusChanged(req, doctor);
+
     // Broadcast update to admins
     refreshAdminStats(req);
 
@@ -330,6 +334,23 @@ async function getPendingCount(req, res) {
 }
 
 // Helper to broadcast stats
+// Push the doctor's new status to their app (they joined `user:<userId>`
+// when registering on the main socket). Lets the "under review" screen
+// switch to the dashboard the moment the admin approves.
+const notifyDoctorStatusChanged = (req, doctor) => {
+  try {
+    const io = req.app.get("io");
+    if (io && doctor?.userId) {
+      io.to(`user:${doctor.userId.toString()}`).emit("doctor-status-changed", {
+        doctorId: doctor._id.toString(),
+        status: doctor.status,
+      });
+    }
+  } catch (err) {
+    console.error("Failed to emit doctor status change:", err);
+  }
+};
+
 const refreshAdminStats = async (req) => {
   try {
     const io = req.app.get("io");

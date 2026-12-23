@@ -15,6 +15,8 @@ const videoSocketHandler = (io) => {
       const id = String(userId);
       socket.userIds.add(id);
       socket.userId = id;
+      // Private room for server → user pushes (e.g. doctor approval status).
+      socket.join(`user:${id}`);
       console.log(`[VideoSocket] Registered: ${id} on socket ${socket.id} | all IDs: [${[...socket.userIds].join(', ')}]`);
     });
 
