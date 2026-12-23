@@ -969,12 +969,33 @@ const getDoctorAvailabilityConfig = asyncHandler(async (req, res) => {
   );
 });
 
+// Public routes have no auth middleware: read the token if one was sent,
+// without failing when it is missing or invalid.
+const getOptionalUser = async (req) => {
+  const token =
+    req.cookies?.accessToken ||
+    req.header("Authorization")?.replace("Bearer ", "");
+  if (!token) return null;
+  try {
+    const decoded = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+    return await User.findById(decoded?.id).select("_id role");
+  } catch {
+    return null;
+  }
+};
+
 const getDoctors = async (req, res, next) => {
   try {
     const { status } = req.query;
+    const requester = await getOptionalUser(req);
+    const isAdminUser = requester?.role === "admin";
 
+    // Patients and visitors only ever see doctors approved by the admin.
+    // Admins can list every doctor, or filter by ?status=.
     const filter = {};
-    if (status) {
+    if (!isAdminUser) {
+      filter.status = "approved";
+    } else if (status) {
       filter.status = status;
     }
 
@@ -1091,11 +1112,21 @@ const getDoctorById = asyncHandler(async (req, res) => {
   }
 
   const doctor = await Doctor.findById(id)
-    .populate("userId", "whatsappnumber role -_id")
+    .populate("userId", "whatsappnumber role")
     .populate("speciality");
 
   if (!doctor) {
     throw new ApiError(404, "Doctor not found");
+  }
+
+  // A doctor not yet approved is visible only to admins and to that doctor.
+  if (doctor.status !== "approved") {
+    const requester = await getOptionalUser(req);
+    const isOwner =
+      requester && doctor.userId?._id?.toString() === requester._id.toString();
+    if (requester?.role !== "admin" && !isOwner) {
+      throw new ApiError(404, "Doctor not found");
+    }
   }
 
   const docObj = doctor.toObject();
