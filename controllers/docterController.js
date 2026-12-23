@@ -1336,6 +1336,7 @@ const searchDoctors = asyncHandler(async (req, res) => {
       weeklyOffDays: docObj.weeklyOffDays || [],
       completenessScore: docObj.completenessScore,
       registrationDate: docObj.registrationDate,
+      gender: docObj.gender,
       fees: docObj.fees,
     };
   });

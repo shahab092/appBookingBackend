@@ -334,6 +334,43 @@ const updateAppointmentStatus = asyncHandler(async (req, res) => {
     );
 });
 
+// @desc    Doctor marks an in-clinic visit as completed (no consultation room)
+// @route   PATCH /api/appointments/:id/complete-inclinic
+// @access  Private (the appointment's doctor only)
+const completeInclinicAppointment = asyncHandler(async (req, res) => {
+  const doctor = await Doctor.findOne({ userId: req.user._id });
+  if (!doctor) throw new ApiError(403, "Only doctors can complete visits");
+
+  const appointment = await Appointment.findOne({ _id: req.params.id, isDeleted: false });
+  if (!appointment) throw new ApiError(404, "Appointment not found");
+
+  if (String(appointment.doctorId) !== String(doctor._id)) {
+    throw new ApiError(403, "You can only complete your own appointments");
+  }
+  if (appointment.appointmentType !== "inclinic") {
+    throw new ApiError(400, "Online appointments are completed from the consultation room");
+  }
+  if (appointment.status === "completed") {
+    throw new ApiError(400, "This visit is already completed");
+  }
+  if (appointment.status === "cancelled") {
+    throw new ApiError(400, "A cancelled appointment can't be completed");
+  }
+
+  // A visit can't be completed before its day (local date string YYYY-MM-DD).
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  if (appointment.date && String(appointment.date) > today) {
+    throw new ApiError(400, "You can't complete a visit before its appointment date");
+  }
+
+  appointment.status = "completed";
+  appointment.expiresAt = null;
+  await appointment.save();
+
+  res.status(200).json(new ApiResponse(200, appointment, "Visit marked as completed"));
+});
+
 // @desc    Get all appointments for a specific doctor
 // @route   GET /api/appointments/doctor/:doctorId
 // @access  Private (Admin or the Doctor themselves)
@@ -534,6 +571,7 @@ module.exports = {
   getPatientAppointments,
   getLoggedInDoctorAppointments,
   updateAppointmentStatus,
+  completeInclinicAppointment,
   getDoctorAppointments,
   getAllAppointments,
   getAppointmentById,

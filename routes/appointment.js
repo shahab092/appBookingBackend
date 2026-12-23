@@ -6,6 +6,7 @@ const {
   getPatientAppointments,
   getLoggedInDoctorAppointments,
   updateAppointmentStatus,
+  completeInclinicAppointment,
   getDoctorAppointments,
 } = require("../controllers/appointmentController");
 const verifyJWT = require("../middleware/auth");
@@ -31,6 +32,9 @@ router.get("/doctor", getLoggedInDoctorAppointments);
 
 // PATCH /api/appointments/:id/status - Update appointment status
 router.patch("/:id/status", updateAppointmentStatus);
+
+// PATCH /api/appointments/:id/complete-inclinic - Doctor marks an in-clinic visit done
+router.patch("/:id/complete-inclinic", completeInclinicAppointment);
 
 // GET /api/appointments/doctor/:doctorId - Get all appointments for a specific doctor
 router.get("/doctor/:doctorId", getDoctorAppointments);

@@ -179,6 +179,13 @@ const startConsultation = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Cannot start consultation for a cancelled appointment");
   }
 
+  if (appointment.appointmentType === "inclinic") {
+    throw new ApiError(
+      400,
+      "In-clinic visits don't use a consultation room. Mark the visit as completed instead.",
+    );
+  }
+
   const existing = await Consultation.findOne({
     appointmentId: appointment._id,
   });
